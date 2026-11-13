@@ -480,7 +480,9 @@ public final class Opening {
         for (int i = 0; i < HEAPS.length; i++) {
             int x = HEAPS[i] - cam;
             if (x < -40 || x > W) continue;
-            for (int k = 0; k < 6 + i % 3; k++) {
+            BufferedImage heap = picture("heap");
+            if (heap != null) g.drawImage(heap, x - 4, 278 - heap.getHeight(), null);
+            for (int k = 0; heap == null && k < 6 + i % 3; k++) {
                 int bw = 14 + hash(i, k) % 9, bh = 11 + hash(k, i) % 8, bx = x + k * 9 - (k % 2) * 4, by = 275 - bh - (k % 3) * 5;
                 g.setColor(k % 3 == 0 ? new Color(18, 18, 22) : k % 3 == 1 ? new Color(30, 34, 30) : new Color(40, 30, 26));
                 g.fillRoundRect(bx, by, bw, bh, 5, 5);
@@ -525,6 +527,11 @@ public final class Opening {
             int x = BEGGARS[i][0] - cam, kind = BEGGARS[i][1];
             if (x < -50 || x > W) continue;
             boolean reaching = kind == 0 && Math.abs(wxNow - BEGGARS[i][0]) < 60 && b > 16.5 && b < 96;
+            BufferedImage pic = picture(new String[]{"beg_cup", "beg_lying", "beg_sign", "beg_mother"}[kind]);
+            if (pic != null) {
+                g.drawImage(pic, x + (reaching ? 2 : 0), 276 - pic.getHeight(), null);
+                continue;
+            }
             g.drawImage(beggar(kind, i, reaching), x, 242, null);
             if (kind == 2) Px.text(g, SIGNS_TEXT[i % SIGNS_TEXT.length].substring(0, Math.min(3, SIGNS_TEXT[i % SIGNS_TEXT.length].length())), x + 16, 263, new Color(30, 22, 18), 1);
         }
@@ -568,20 +575,37 @@ public final class Opening {
             int x = s - cam;
             for (int k = 0; k < 64; k++) Px.rect(g, x + k, 300 + k, 3, 1, new Color(18, 16, 16));
         }
-        // floor
+        // the walkway: riveted steel plates, rust, puddles holding the neon
         for (int y = 272; y < 290; y++) {
             for (int x = 0; x < W; x++) {
-                int wx = x + cam;
-                double v = 0.2 + (y - 272) * 0.006 + (wx % 6 == 0 ? -0.06 : 0) + ((y - 272) % 6 == 0 ? -0.04 : 0);
-                Px.dot(g, x, y, haze(v, x, y));
+                int wx = x + cam, px = wx % 32, py = (y - 272) % 9;
+                double v = 0.22 + (y - 272) * 0.005 + ((hash(wx / 3, y / 2) & 7) - 3) * 0.008;
+                if (px == 0 || py == 0) v -= 0.07;                                         // seams between plates
+                Color c = haze(v, x, y);
+                int rust = hash(wx / 9, (y - 272) / 4) % 11;
+                if (rust == 0) c = Shade.mix(c, new Color(110, 54, 34), 0.45 + ((x + y) & 1) * 0.1);
+                int puddle = hash(wx / 40, 7) % 4;
+                double pc = Math.abs((wx % 40) - 20) / 20.0 + Math.abs(y - 282) / 5.0;
+                if (puddle == 0 && pc < 1 && ((x + y) & 1) == 0) c = Shade.mix(new Color(30, 20, 40), new Color(230, 90, 170), 0.35 + 0.15 * Math.sin(t * 2 + wx * 0.1));
+                if ((px == 2 || px == 29) && (py == 2 || py == 7)) c = new Color(120, 104, 112);   // rivets
+                Px.dot(g, x, y, c);
             }
         }
-        Px.rect(g, 0, 272, W, 1, new Color(110, 104, 86));
-        Px.rect(g, 0, 290, W, 6, new Color(60, 56, 48));
-        Px.rect(g, 0, 290, W, 1, new Color(140, 132, 106));
-        // back rail
-        Px.rect(g, 0, 248, W, 1, new Color(96, 92, 76));
-        for (int wx = Math.floorDiv(cam, 48) * 48; wx < cam + W; wx += 48) Px.rect(g, wx - cam, 248, 2, 24, new Color(34, 32, 30));
+        Px.rect(g, 0, 272, W, 1, new Color(120, 96, 116));
+        Px.rect(g, 0, 290, W, 6, new Color(46, 36, 46));
+        Px.rect(g, 0, 290, W, 1, new Color(120, 90, 112));
+        // the back rail: a heavy rail on posts in line with the front ones, cables sagging between
+        Px.rect(g, 0, 246, W, 3, new Color(50, 40, 54));
+        Px.rect(g, 0, 246, W, 1, new Color(120, 90, 116));
+        for (int wx = Math.floorDiv(cam, 56) * 56 + 28; wx < cam + W + 56; wx += 56) {
+            int x = wx - cam;
+            Px.rect(g, x, 246, 3, 26, new Color(36, 28, 40));
+            Px.rect(g, x, 246, 1, 26, new Color(96, 72, 94));
+            for (int k = 0; k < 56; k++) {
+                int y = 252 + (int) (6 * Math.sin(Math.PI * k / 56.0));
+                Px.dot(g, x + k, y, new Color(20, 14, 22));
+            }
+        }
 
         // where he was standing: an awning over a shuttered doorway, a drainpipe, the crushed cigarette
         int bx = -cam;
@@ -668,20 +692,29 @@ public final class Opening {
             else g.drawImage(w, (int) walkerX(b) - cam - 21, FLOOR - 88 + shake, null);
             if (b < 16) smoking(g, b, t, cam);
         }
-        // front rail and glass, in front of everything on the walkway
-        Px.rect(g, 0, 266, W, 1, new Color(150, 142, 112));
-        Px.rect(g, 0, 267, W, 1, new Color(30, 28, 26));
-        for (int wx = Math.floorDiv(cam, 48) * 48 + 24; wx < cam + W + 48; wx += 48) {
-            int x = wx - cam, panel = Math.floorDiv(wx, 48);
-            if (panel % 7 != 3) {
-                g.setColor(new Color(190, 210, 200, 22));
-                g.fillRect(x + 3, 268, 45, 22);
-                for (int k = 0; k < 14; k++) Px.dot(g, x + 10 + k, 287 - k, new Color(230, 240, 236, 60));
-                if (panel % 5 == 1) for (int k = 0; k < 12; k++) Px.dot(g, x + 20 + (hash(panel, k) % 5) - 2 + k, 270 + k + (k % 3), new Color(230, 236, 230, 140));
+        // front rail: riveted steel posts, a heavy top rail, grimy glass catching the neon, a kick plate
+        Color steel = new Color(54, 44, 56), steelLit = new Color(130, 96, 120), steelDark = new Color(22, 16, 24);
+        for (int wx = Math.floorDiv(cam, 56) * 56 + 28; wx < cam + W + 56; wx += 56) {
+            int x = wx - cam, panel = Math.floorDiv(wx, 56);
+            if (panel % 7 != 3) {                                                       // glass (one panel in seven is smashed out)
+                g.setColor(new Color(150, 120, 170, 26));
+                g.fillRect(x + 4, 266, 52, 20);
+                for (int k = 0; k < 18; k++) Px.dot(g, x + 12 + k, 284 - k, new Color(240, 160, 220, 50));   // a streak of neon on it
+                for (int k = 0; k < 6; k++) Px.rect(g, x + 6 + hash(panel, k) % 46, 268 + hash(k, panel) % 14, 1, 2 + k % 3, new Color(40, 30, 36, 90));   // grime
+                if (panel % 5 == 1) for (int k = 0; k < 14; k++) Px.dot(g, x + 22 + (hash(panel, k) % 5) - 2 + k, 268 + k + (k % 3), new Color(230, 220, 236, 140));   // a crack
             }
-            Px.rect(g, x, 266, 3, 24, new Color(40, 38, 34));
-            Px.rect(g, x, 266, 1, 24, new Color(110, 104, 86));
+            Px.rect(g, x, 262, 4, 30, steel);                                            // the post
+            Px.rect(g, x, 262, 1, 30, steelLit);
+            Px.rect(g, x + 3, 262, 1, 30, steelDark);
+            Px.dot(g, x + 2, 266, steelLit);
+            Px.dot(g, x + 2, 286, steelLit);
         }
+        Px.rect(g, 0, 261, W, 4, steel);                                                 // the top rail
+        Px.rect(g, 0, 261, W, 1, steelLit);
+        Px.rect(g, 0, 264, W, 1, steelDark);
+        Px.rect(g, 0, 286, W, 5, new Color(38, 30, 40));                                 // the kick plate
+        Px.rect(g, 0, 286, W, 1, new Color(96, 72, 92));
+        for (int wx = Math.floorDiv(cam, 14) * 14; wx < cam + W; wx += 14) Px.dot(g, wx - cam + 7, 288, new Color(110, 84, 104));   // rivets
     }
 
     /** The cigarette that won't stay lit, small in the wide view: sparks, a flame the rain puts out, steam. */
@@ -765,7 +798,11 @@ public final class Opening {
      * (to light a cigarette, put on his mask or wipe his face). Stage 3 is the masked picture; 5 is bowed.
      */
     private static BufferedImage paperDoll(int frame, int stage) {
-        BufferedImage upper = picture(stage == 3 ? "smile_upper_mask" : "smile_upper");
+        return paperDoll(frame, stage, stage == 3 ? "smile_upper_mask" : "smile_upper");
+    }
+
+    private static BufferedImage paperDoll(int frame, int stage, String picture) {
+        BufferedImage upper = picture(picture);
         if (upper == null) return null;
         BufferedImage img = new BufferedImage(56, 100, BufferedImage.TYPE_INT_ARGB);
         boolean walking = frame >= 0;
@@ -813,13 +850,14 @@ public final class Opening {
 
     private static BufferedImage shadowed(int frame, int who) {
         return sprite("pass" + frame + "," + who % 3, () -> {
-            BufferedImage src = buildWalker(Math.max(0, frame) / 12.0, frame >= 0, -1, true);
+            BufferedImage art = paperDoll(frame, 0, "passer_upper");
+            BufferedImage src = art != null ? art.getSubimage(6, 8, 44, 92) : buildWalker(Math.max(0, frame) / 12.0, frame >= 0, -1, true);
             BufferedImage d = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_ARGB);
             Color tint = who % 3 == 0 ? new Color(16, 12, 20) : who % 3 == 1 ? new Color(22, 18, 16) : new Color(12, 16, 18);
             for (int y = 0; y < src.getHeight(); y++) {
                 for (int x = 0; x < src.getWidth(); x++) {
                     int c = src.getRGB(x, y);
-                    if ((c >>> 24) != 0) d.setRGB(x, y, Shade.mix(new Color(c), tint, 0.72).getRGB());
+                    if ((c >>> 24) != 0) d.setRGB(x, y, Shade.mix(new Color(c), tint, art != null ? 0.4 : 0.72).getRGB());
                 }
             }
             return d;
