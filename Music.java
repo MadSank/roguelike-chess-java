@@ -122,7 +122,7 @@ public final class Music {
 
     static {
         // ── The opening: a bathroom, the skywalk, the game room. His footsteps become the beat ──
-        //  0-16 in hard rain he tries to light a cigarette and can't; he breaks down; flicks it away / 16-96 the walk, one step a beat:
+        //  0-16 in hard rain he tries to light a cigarette and can't, and throws it away / 16-96 the walk, one step a beat:
         //  steps alone, then a kick under them (32), the table's bass and his keys (48), organ and
         //  music box (64), the melody (80) / 96 he stops at the door / 100-116 the room, heartbeat.
         Song op = new Song("opening", OPENING_BPM, OPENING_BEATS, false, 0, 0.12);
@@ -130,7 +130,7 @@ public final class Music {
         op.normTo = 96;
         List<Note> ol = op.layer(0);
         ol.add(new Note(Inst.RAIN, 0, 8.4, 2.4, 0));
-        ol.add(new Note(Inst.RAIN, 8.0, 8, 1.5, 0));                        // easing while he cries                         // hard rain; he can't get it lit
+        ol.add(new Note(Inst.RAIN, 8.0, 8, 1.5, 0));                        // easing off
         ol.add(new Note("flick", 2.0, 1.7));                               // miss
         ol.add(new Note("flick", 2.9, 1.7));                               // miss
         ol.add(new Note("flick", 3.7, 1.7));                               // it catches
@@ -142,10 +142,9 @@ public final class Music {
         ol.add(new Note("flick", 7.6, 1.5));
         ol.add(new Note("catch", 7.65, 1.0));
         ol.add(new Note("sizzle", 8.3, 1.0));                              // killed before it lights anything
-        for (double sb : new double[]{9.0, 9.7, 10.4, 11.3, 11.9}) ol.add(new Note("sob", sb, 3.6));   // he breaks down
-        ol.add(new Note("clack", 12.3, 1.7));                              // snaps the lighter shut
-        ol.add(new Note("swish", 12.55, 1.6));                             // flicks it away into the rain
-        ol.add(new Note("exhale", 14.7, 1.4));                             // a long breath, a sleeve across his face
+        ol.add(new Note("clack", 9.0, 1.7));                               // snaps the lighter shut
+        ol.add(new Note("swish", 9.4, 1.6));                               // throws the cigarette away into the rain
+        ol.add(new Note("exhale", 10.6, 1.2));                             // a long breath
         ol.add(new Note(Inst.RAIN, 15, 85, 0.35, 0));
         ol.add(new Note(Inst.CITY, 14, 90, 1.0, 0));
         for (int b = 17; b <= 95; b++) {

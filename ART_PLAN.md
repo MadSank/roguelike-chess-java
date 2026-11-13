@@ -93,6 +93,15 @@ neon, flying traffic) and asked for:
 
 ## Status
 (newest first)
+- 2026-11-13 (opening walk as one continuous street): the user wanted one unbroken scene, not cuts. The walk is now
+  one long generated picture, `assets/intro/street.png` (3680 x 360), painted by `tools/pixelgen/street.py`: it
+  starts from the rain picture (shots.py shot 1, candidate 3) and outpaints to the right ten times, each piece
+  continuing from the last 512 pixels (beggars, rubbish, a fire, a tower for the credits, an open doorway at the
+  end). Steel supports drawn in code hide the joins (every 320 px from 480). The camera follows him. His feet land
+  on the music's footsteps (beats 17-95, one stride a beat, `Opening.STEP`). The breakdown is gone: after the
+  second flame dies he snaps the lighter shut and throws the cigarette (beat 9.4); the sob sounds are removed. The
+  hand-at-mouth pose is a repainted frame (`tools/pixelgen/smoke_pose.py` -> `walk_smoke.png`, `walk_mask_hand.png`)
+  with the hanging arm painted out, so there is no extra arm. The five separate shots were dropped.
 - 2026-11-13 (opening walk as painted shots): the scrolling skywalk built from separate generated props looked
   wrong (beggars and rubbish floated over the code walkway, the paper-doll legs were odd). Now the walk is five
   full-screen generated pictures, `assets/intro/walk_1..5.png` (made with `tools/pixelgen/shots.py`, painted at
