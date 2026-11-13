@@ -23,7 +23,10 @@ import java.util.Random;
  *                  he comes in and takes his place.
  *   beats 108-116  the camera turns to you, the prisoner in the paper-plate mask, and moves in.
  *
- * Everything is drawn in code on the Px canvas. draw(g, seconds) is all the game calls.
+ * Outside is five painted shots (assets/intro/walk_1..5) that he walks across one after another, cut on the beat:
+ * the awning in the rain, beggars on the skywalk, a fire in an alley, the credits tower, the door under the title.
+ * His walk is four generated frames (walk.png, walk_bare.png). Without those pictures the old code-drawn
+ * scrolling skywalk is used. draw(g, seconds) is all the game calls.
  */
 public final class Opening {
     private Opening() {}
@@ -64,7 +67,10 @@ public final class Opening {
     // ─── The whole thing ────────────────────────────────────────
     public static void draw(Graphics2D g, double t) {
         double b = t / SPB;
-        if (b < 100) outside(g, b, t);
+        if (b < 100) {
+            if (picture("walk_1") != null && picture("walk") != null) shots(g, b, t);
+            else outside(g, b, t);
+        }
         else if (b < 108.5) room(g, b, t);
         else if (b < 109.1) {                                       // a quick pan across the table to you
             double k = smooth(108.5, 109.1, b);
@@ -85,6 +91,138 @@ public final class Opening {
         if (b > 115.2) black = smooth(115.2, 116, b);
         if (black > 0) Px.rect(g, 0, 0, W, H, new Color(0, 0, 0, (int) (255 * Math.min(1, black))));
         if (b < 10) Px.text(g, "any key to skip", W - 98, H - 12, new Color(110, 110, 104), 1);
+    }
+
+    // ═══ 2a. Outside, painted: five shots he walks across ════════
+    // Each shot is one generated picture (assets/intro/walk_1..5, made with tools/pixelgen/shots.py), so the walkway,
+    // the beggars and the rubbish all stand on the same ground. He crosses each one left to right; the cuts land on
+    // the beat. His walk is four generated frames (walk.png masked, walk_bare.png before the mask), shown at 2x.
+    private static final double[] SHOT = {0, 28, 46.75, 65.5, 84, 100};
+    private static final int[] FEET = {326, 308, 340, 344, 318};      // screen y his feet stand at, per shot
+    private static final int STAND_X = 212;                            // under the awning, shot 1
+    private static final int DOOR_AT = 396;                            // the door's middle, shot 5
+    private static final double STOP = 95.5;                           // he reaches the door
+    private static final int FW = 26, FH = 60;                         // one walk frame, in cells
+
+    private static int shot(double b) {
+        int s = 0;
+        while (s < 4 && b >= SHOT[s + 1]) s++;
+        return s;
+    }
+
+    /** Where his feet are (screen x) in shot s at beat b. */
+    private static double shotX(double b, int s) {
+        if (s == 0) return b < 16.5 ? STAND_X : STAND_X + (b - 16.5) * (W + 40 - STAND_X) / (SHOT[1] - 16.5);
+        if (s < 4) return -30 + (b - SHOT[s]) * (W + 60) / (SHOT[s + 1] - SHOT[s]);
+        double stop = DOOR_AT - 40;
+        return -30 + Math.min(1, (b - SHOT[4]) / (STOP - SHOT[4])) * (stop + 30) + Math.max(0, b - 98.8) * 30;
+    }
+
+    private static boolean shotWalking(double b, int s) {
+        if (s == 0) return b >= 16.5;
+        if (s < 4) return true;
+        return b < STOP || b > 98.8;
+    }
+
+    /**
+     * One frame of him in the painted shots, in cells: frame 0-3 of the walk (0 is also standing), stage 0 bare-faced
+     * (in shadow under the brim), 3 masked, 4 a hand up at his mouth, 5 head bowed, 1 holding the mask up, 2 the mask
+     * going on.
+     */
+    private static BufferedImage pose(int frame, int stage) {
+        return sprite("pose" + frame + "," + stage, () -> {
+            BufferedImage sheet = picture(stage == 3 || stage == 2 ? "walk" : "walk_bare");
+            BufferedImage img = new BufferedImage(FW, FH, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = img.createGraphics();
+            int f = stage == 0 || stage == 3 ? frame : 0;
+            if (stage == 5) {                                                         // the head drops forward
+                g.drawImage(sheet.getSubimage(f * FW, 16, FW, FH - 16), 0, 16, null);
+                g.drawImage(sheet.getSubimage(f * FW, 0, FW - 1, 17), 1, 1, null);
+            } else {
+                g.drawImage(sheet.getSubimage(f * FW, 0, FW, FH), 0, 0, null);
+            }
+            g.dispose();
+            if (stage == 4 || stage == 1 || stage == 2) {                             // a hand up to his face
+                Color[] sleeve = Shade.ramp(new Color(46, 32, 48), 3), glove = Shade.ramp(new Color(30, 24, 28), 2);
+                Shade.stroke(img, path(12, 17, 17, 22, 18, 15), 3, sleeve);
+                Shade.part(img, new Ellipse2D.Double(17, 12, 3, 3), glove, 1);
+                if (stage == 1) Shade.part(img, new Ellipse2D.Double(19, 13, 4, 6), Shade.ramp(new Color(232, 224, 212), 3), 1);
+            }
+            BufferedImage out = new BufferedImage(FW, FH, BufferedImage.TYPE_INT_ARGB);   // a dark outline so he reads on any wall
+            int edge = new Color(10, 6, 12).getRGB();
+            for (int y = 0; y < FH; y++) {
+                for (int x = 0; x < FW; x++) {
+                    if ((img.getRGB(x, y) >>> 24) != 0) out.setRGB(x, y, img.getRGB(x, y));
+                    else for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int nx = x + d[0], ny = y + d[1];
+                        if (nx >= 0 && ny >= 0 && nx < FW && ny < FH && (img.getRGB(nx, ny) >>> 24) != 0) { out.setRGB(x, y, edge); break; }
+                    }
+                }
+            }
+            return out;
+        });
+    }
+
+    private static void shots(Graphics2D g, double b, double t) {
+        int s = shot(b);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        g.drawImage(picture("walk_" + (s + 1)), 0, 0, null);
+        shotLife(g, s, b, t);
+
+        double x = shotX(b, s);
+        int feet = FEET[s];
+        boolean handUp = (b > 1.6 && b < 4.9) || (b > 5.6 && b < 8.5) || (b > 12.4 && b < 12.7) || (b > 14.6 && b < 15.3);
+        boolean bowed = b > 8.6 && b < 12.4;
+        int stage = b < 16 ? (handUp ? 4 : bowed ? 5 : 0) : s < 4 || b < 96.6 ? 0 : b < 97.2 ? 1 : b < 97.8 ? 2 : 3;
+        int frame = shotWalking(b, s) ? Math.floorMod((int) Math.floor(x / 18), 4) : 0;
+        int shake = bowed && near(b, SOBS, 0.3) && Math.sin(t * 36) > 0 ? 1 : 0;   // his shoulders shake
+        BufferedImage p = pose(frame, stage);
+        int left = (int) x - FW, top = feet - FH * 2 + shake;
+        float fade = s == 4 && b > 98.8 ? (float) Math.max(0, 1 - (b - 98.8) / 0.7) : 1;   // into the dark doorway
+        java.awt.Composite old = g.getComposite();
+        if (fade < 1) g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, fade));
+        g.drawImage(p, left, top, FW * 2, FH * 2, null);
+        g.setComposite(old);
+        if (b < 16) smoking(g, b, t, left + 37 + (bowed ? 2 : 0), top + 26 + (bowed ? 2 : 0));
+
+        int drops = b < 16 ? 220 : 90;                                                 // hard rain at first, then a filthy drizzle
+        for (int i = 0; i < drops; i++) {
+            int rx = Math.floorMod((int) (hash(i, 31) % (W + 60) - t * 40 - (i % 3) * 9), W + 60) - 30;
+            int ry = (int) ((hash(i, 32) % H + t * (180 + i % 5 * 30)) % H);
+            int len = b < 16 ? 10 : 5;
+            for (int k = 0; k < len; k++) Px.dot(g, rx - k / 3, ry + k, new Color(200, 180, 200, b < 16 ? 90 : 45));
+        }
+    }
+
+    /** What moves in each painted shot: lamps, fire, screens, the neon titles, the door. */
+    private static void shotLife(Graphics2D g, int s, double b, double t) {
+        if (s == 1) propaganda(g, 300, 74, t);                                          // a screen on the far tower
+        if (s == 2) {                                                                    // the fire in the doorway breathes
+            double f = 0.5 + 0.3 * Math.sin(t * 9) * Math.sin(t * 3.7) + 0.2 * Math.sin(t * 23);
+            java.awt.Paint old = g.getPaint();
+            g.setPaint(new RadialGradientPaint(new Point2D.Double(80, 250), 90, new float[]{0f, 1f},
+                    new Color[]{new Color(255, 170, 70, (int) (40 + 40 * f)), new Color(255, 140, 50, 0)}));
+            g.fillRect(-10, 160, 180, 180);
+            g.setPaint(old);
+            for (int i = 0; i < 6; i++) {                                                // sparks rising
+                double age = (t * 0.7 + i / 6.0) % 1;
+                Px.dot(g, 70 + (int) (Math.sin(t * 3 + i * 2) * 10) + i * 4, 290 - (int) (age * 90), new Color(255, 200, 110, (int) (220 * (1 - age))));
+            }
+        }
+        if (s == 3) {                                                                    // the credits, mounted on the tower
+            wallNeon(g, "A GAME BY", 158, 70, new Color(200, 190, 170), 1, hash((int) (t * 5), 11) % 17 != 0);
+            wallNeon(g, "MADDOX", 150, 88, new Color(240, 90, 110), 2, hash((int) (t * 6), 12) % 19 != 0);
+            wallNeon(g, "SAMBAR BOY", 126, 150, new Color(110, 230, 190), 2, hash((int) (t * 6), 13) % 21 != 0);
+        }
+        if (s == 4) {                                                                    // the title flickers on over the alley
+            boolean on = b > 85 && (b > 87 || hash((int) (b * 12), 5) % 3 != 0);
+            wallNeon(g, "ASHES", 170, 40, new Color(255, 140, 60), 4, on);
+            wallNeon(g, "OF THE BOARD", 194, 78, new Color(240, 200, 150), 1, on);
+            if (b > 98.4) {                                                              // the door opens onto the dark
+                int w = (int) (30 * smooth(98.4, 98.9, b));
+                Px.rect(g, 381, 202, w, 106, new Color(8, 4, 8));
+            }
+        }
     }
 
     // ═══ 2. Outside: the city and the skywalk ═══════════════════
@@ -690,7 +828,7 @@ public final class Opening {
             BufferedImage w = walker(frame, stage);
             if (smileArt()) g.drawImage(w, (int) walkerX(b) - cam - 26, FLOOR - 98 + shake, null);
             else g.drawImage(w, (int) walkerX(b) - cam - 21, FLOOR - 88 + shake, null);
-            if (b < 16) smoking(g, b, t, cam);
+            if (b < 16) smoking(g, b, t, (int) walkerX(b) - cam + (smileArt() ? 8 : 11), FLOOR - (smileArt() ? 79 : 75));
         }
         // front rail: riveted steel posts, a heavy top rail, grimy glass catching the neon, a kick plate
         Color steel = new Color(54, 44, 56), steelLit = new Color(130, 96, 120), steelDark = new Color(22, 16, 24);
@@ -718,8 +856,7 @@ public final class Opening {
     }
 
     /** The cigarette that won't stay lit, small in the wide view: sparks, a flame the rain puts out, steam. */
-    private static void smoking(Graphics2D g, double b, double t, int cam) {
-        int mx = (int) walkerX(b) - cam + (smileArt() ? 8 : 11), my = FLOOR - (smileArt() ? 79 : 75);
+    private static void smoking(Graphics2D g, double b, double t, int mx, int my) {
         for (int i = 0; i < FLICKS.length; i++) {
             double f = FLICKS[i];
             if (b > f && b < f + 0.15) {
@@ -732,8 +869,11 @@ public final class Opening {
         boolean flame1 = b > 3.75 && b < 4.6, flame2 = b > 7.65 && b < 8.3 && Math.sin(t * 50) > -0.5;   // the second gutters
         if (flame1 || flame2) {
             double k = flame2 ? 0.6 : 1;
-            g.setColor(new Color(255, 160, 80, (int) ((34 + 8 * Math.sin(t * 30)) * k)));
-            g.fillOval(mx - 34, my - 30, 70, 64);
+            java.awt.Paint old = g.getPaint();
+            g.setPaint(new RadialGradientPaint(new Point2D.Double(mx + 2, my), 40, new float[]{0f, 1f},
+                    new Color[]{new Color(255, 160, 80, (int) ((60 + 12 * Math.sin(t * 30)) * k)), new Color(255, 160, 80, 0)}));
+            g.fillRect(mx - 40, my - 40, 82, 80);
+            g.setPaint(old);
             g.setColor(new Color(255, 170, 90, (int) (50 * k)));
             g.fillOval(mx - 12, my - 10, 26, 24);
             Px.rect(g, mx + 2, my - 2, 1, 3, new Color(255, 240, 180));
@@ -983,11 +1123,17 @@ public final class Opening {
             if (smileArt() && b > 100.5 && b < 103.6) {                                // he walks in from the doorway, mask on
                 double k = Math.min(1, (b - 100.5) / 2.1);
                 int x = (int) (339 - 40 * k);
-                BufferedImage walkIn = walker(k < 1 ? (int) ((b * 2.4) % 1 * 12) : -1, 3);
                 java.awt.Composite old = g.getComposite();
                 float a = (float) Math.max(0, Math.min(1, (103.6 - b) / 0.8));
                 g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, a));
-                g.drawImage(walkIn, x + walkIn.getWidth() / 2, 198 - walkIn.getHeight(), -walkIn.getWidth(), walkIn.getHeight(), null);   // facing left, into the room
+                if (picture("walk") != null) {                                          // the generated walk, at 2x, facing left
+                    BufferedImage walkIn = pose(k < 1 ? Math.floorMod((int) (k * 40 / 18), 4) : 0, 3);
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                    g.drawImage(walkIn, x + FW, 198 - FH * 2, -FW * 2, FH * 2, null);
+                } else {
+                    BufferedImage walkIn = walker(k < 1 ? (int) ((b * 2.4) % 1 * 12) : -1, 3);
+                    g.drawImage(walkIn, x + walkIn.getWidth() / 2, 198 - walkIn.getHeight(), -walkIn.getWidth(), walkIn.getHeight(), null);   // facing left, into the room
+                }
                 g.setComposite(old);
             } else if (!smileArt() && b < 103) {                                        // his outline in the doorway
                 int x = 318 + (int) Math.min(w - 14, (b - 100) * 6);

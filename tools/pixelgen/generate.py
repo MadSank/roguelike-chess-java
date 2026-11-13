@@ -135,11 +135,11 @@ def upload(path):
         return json.loads(r.read())["name"]
 
 
-def restyle(prompt, image_path, count, seed, denoise=0.6):
+def restyle(prompt, image_path, count, seed, denoise=0.6, style=None):
     """Image-to-image: repaints an existing picture (e.g. a code-drawn sprite, enlarged) in the generator's style,
     keeping its composition."""
     name = upload(image_path)
-    wf = workflow(prompt, seed, 1)
+    wf = workflow(prompt, seed, 1, style=style)
     wf["11"] = {"class_type": "LoadImage", "inputs": {"image": name}}
     wf["12"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["11", 0], "vae": ["4", 2]}}
     wf["13"] = {"class_type": "RepeatLatentBatch", "inputs": {"samples": ["12", 0], "amount": count}}

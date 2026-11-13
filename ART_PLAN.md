@@ -93,6 +93,16 @@ neon, flying traffic) and asked for:
 
 ## Status
 (newest first)
+- 2026-11-13 (opening walk as painted shots): the scrolling skywalk built from separate generated props looked
+  wrong (beggars and rubbish floated over the code walkway, the paper-doll legs were odd). Now the walk is five
+  full-screen generated pictures, `assets/intro/walk_1..5.png` (made with `tools/pixelgen/shots.py`, painted at
+  1536x1152, shrunk to 240x180 cells, shown at 2x): awning in the rain, beggars on a skywalk, a fire in an alley,
+  the credits tower, the door under the ASHES title (that one mirrored). He crosses each left to right; cuts land
+  on the beat (`Opening.SHOT`), his feet height per shot is `Opening.FEET`. His walk is a four-frame cycle cut
+  from one generated sprite sheet (`tools/pixelgen/walk.py` -> `walk.png` masked, `walk_bare.png` face in
+  shadow), shown at 2x with a dark outline; a small code arm for the cigarette and the mask. The room entrance
+  uses the same frames. Code overlays: rain, cigarette, fire glow and sparks, propaganda screen, neon credits and
+  title, the door opening. The old scrolling version stays as the fallback when these pictures are missing.
 - 2026-11-13 (opening in the generated style): `assets/intro/`: `city.png` (a magenta megacity panorama,
   panned slowly), `near_a.png` / `near_b.png` (nearer towers, spaced out at parallax 0.4 so the city shows
   between them), `back.png` (you from behind in the game room), `smile_upper.png` and
