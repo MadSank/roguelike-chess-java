@@ -93,6 +93,17 @@ neon, flying traffic) and asked for:
 
 ## Status
 (newest first)
+- 2026-11-13 (opening in the generated style): `assets/intro/`: `city.png` (a magenta megacity panorama,
+  panned slowly), `near_a.png` / `near_b.png` (nearer towers, spaced out at parallax 0.4 so the city shows
+  between them), `back.png` (you from behind in the game room), `smile_upper.png` and
+  `smile_upper_mask.png` (the White Smile in side profile: top hat, long coat, umbrella; face in shadow, then
+  masked). He is animated paper-doll style (`Opening.paperDoll`): the generated upper body bobs while
+  code-drawn legs swing under the coat; a code arm rises for lighting the cigarette, putting on the mask and
+  wiping his face. Titles are neon tubes mounted on the second tower (`wallNeon`), the propaganda screen on
+  the first. The room entrance: he walks in through the lit door in profile and cross-fades into the
+  front-facing guard. Made with `tools/pixelgen/intro.py` plus image-to-image variants. Code fallbacks
+  remain if the pictures are missing. Rain, traffic (now dark silhouettes), smoke, the crowd and the
+  skywalk itself are still code.
 - 2026-11-13 (generated art for the game): the user said the code-drawn art looked "backward" next to the
   generated guard and asked for the whole game in that style. Done with the local generator (free):
   * All 14 characters: `assets/people/*.png` (rag, tape, box, bag, pillow, you, white_smile, gas_guard,

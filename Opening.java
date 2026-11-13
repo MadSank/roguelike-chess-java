@@ -208,6 +208,38 @@ public final class Opening {
         }
     }
 
+    /** Neon tubes fixed to a wall: brackets, the glow they throw on the bricks, then the letters. */
+    private static void wallNeon(Graphics2D g, String s, int x, int y, Color c, int scale, boolean on) {
+        int w = Px.textWidth(s, scale), h = 7 * scale;
+        if (x + w < -10 || x > W + 10) return;
+        if (on) {
+            for (int k = 3; k >= 1; k--) {
+                g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 14 * (4 - k)));
+                g.fillRoundRect(x - 6 * k, y - 5 * k, w + 12 * k, h + 10 * k, 12 * k, 12 * k);
+            }
+        }
+        for (int bx = x + 2; bx < x + w; bx += Math.max(12, w / 3)) Px.rect(g, bx, y - 4, 1, 4, new Color(30, 26, 30));   // brackets
+        Px.rect(g, x, y - 4, w, 1, new Color(30, 26, 30));
+        neonText(g, s, x, y, c, scale, on);
+    }
+
+    /** The propaganda screen bolted to a tower. */
+    private static void propaganda(Graphics2D g, int px, int py, double t) {
+        if (px < -90 || px > W) return;
+        Px.rect(g, px - 3, py - 14, 86, 50, new Color(10, 10, 12));
+        Px.rect(g, px - 3, py - 14, 86, 1, new Color(60, 56, 60));
+        String[] words = {"WORK.", "OBEY.", "PLAY.", "THE HOUSE", "ALWAYS WINS"};
+        int k = (int) (t / 1.6) % 4;
+        boolean glitch = hash((int) (t * 10), 21) % 9 == 0;
+        Color c = glitch ? new Color(90, 230, 220) : new Color(230, 70, 60);
+        g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 26));
+        g.fillRect(px - 12, py - 22, 104, 66);
+        if (k < 3) Px.centred(g, words[k], px + 40, py, c, 2);
+        else { Px.centred(g, words[3], px + 40, py - 4, c, 1); Px.centred(g, words[4], px + 40, py + 10, c, 1); }
+        for (int y = py - 12; y < py + 34; y += 2) Px.rect(g, px - 1, y, 82, 1, new Color(0, 0, 0, 90));
+        if (glitch) Px.rect(g, px - 1, py - 10 + hash((int) (t * 10), 3) % 40, 82, 3, new Color(200, 255, 250, 120));
+    }
+
     /** Neon words with a soft glow: how the credits hang on the buildings. */
     private static void neonText(Graphics2D g, String s, int x, int y, Color c, int scale, boolean on) {
         Color glow = new Color(c.getRed(), c.getGreen(), c.getBlue(), on ? 60 : 0);
@@ -219,38 +251,63 @@ public final class Opening {
     private static void outside(Graphics2D g, double b, double t) {
         buildCity();
         int cam = cam(b);
-        g.drawImage(sky, 0, 0, null);
-        g.drawImage(far, -(int) (cam * F_FAR), 0, null);
-        traffic(g, cam, t, 0.05, 0.14);
-        g.drawImage(mid, -(int) (cam * F_MID), 0, null);
-        for (double[] s : SIGNS) if (s[0] == F_MID) glyphSign(g, (int) (s[1] - cam * s[0]), (int) s[2], (int) s[3], (int) s[4], NEON[(int) s[5]], (int) s[6], t);
-        traffic(g, cam, t, 0.14, 0.4);
-        g.drawImage(near, -(int) (cam * F_NEAR), 0, null);
-        for (double[] s : SIGNS) if (s[0] == F_NEAR) glyphSign(g, (int) (s[1] - cam * s[0]), (int) s[2], (int) s[3], (int) s[4], NEON[(int) s[5]], (int) s[6], t);
-        int mx = (int) (910 - cam * F_NEAR), sx2 = (int) (1068 - cam * F_NEAR);        // the credits
-        Px.rect(g, mx - 6, 110, 92, 34, new Color(14, 10, 12));
-        neonText(g, "A GAME BY", mx, 114, new Color(200, 190, 170), 1, hash((int) (t * 5), 11) % 17 != 0);
-        neonText(g, "MADDOX", mx, 126, new Color(240, 90, 110), 2, hash((int) (t * 6), 12) % 19 != 0);
-        Px.rect(g, sx2 - 6, 166, 136, 26, new Color(14, 10, 12));
-        neonText(g, "SAMBAR BOY", sx2, 172, new Color(110, 230, 190), 2, hash((int) (t * 6), 13) % 21 != 0);
-        boolean ashes = b > 84 && (b > 86 || hash((int) (b * 12), 5) % 3 != 0);           // the title flickers on
-        int ax = (int) (612 - cam * F_MID);
-        Px.rect(g, ax - 6, 52, Px.textWidth("ASHES", 4) + 12, 46, new Color(16, 12, 12));
-        neonText(g, "ASHES", ax, 58, new Color(255, 140, 60), 4, ashes);
-        neonText(g, "OF THE BOARD", ax + 30, 90, new Color(240, 200, 150), 1, ashes);
-        int px = (int) (760 - cam * F_NEAR);                                            // a screen telling everyone what to do
-        if (px > -90 && px < W) {
-            Px.rect(g, px - 3, 26, 86, 50, new Color(10, 10, 12));
-            String[] words = {"WORK.", "OBEY.", "PLAY.", "THE HOUSE", "ALWAYS WINS"};
-            int k = (int) (t / 1.6) % 4;
-            boolean glitch = hash((int) (t * 10), 21) % 9 == 0;
-            Color c = glitch ? new Color(90, 230, 220) : new Color(230, 70, 60);
-            if (k < 3) Px.centred(g, words[k], px + 40, 40, c, 2);
-            else { Px.centred(g, words[3], px + 40, 36, c, 1); Px.centred(g, words[4], px + 40, 50, c, 1); }
-            for (int y = 28; y < 74; y += 2) Px.rect(g, px - 1, y, 82, 1, new Color(0, 0, 0, 90));
-            if (glitch) Px.rect(g, px - 1, 30 + hash((int) (t * 10), 3) % 40, 82, 3, new Color(200, 255, 250, 120));
+        BufferedImage city = picture("city");
+        if (city != null) {                                                              // the generated megacity, panned slowly
+            double f = (city.getWidth() - W) / (double) CAM_END;
+            g.drawImage(city, -(int) (cam * f), (H - city.getHeight()) / 2 - 20, null);
+            traffic(g, cam, t, 0.05, 0.4);
+            BufferedImage[] towers = {picture("near_a"), picture("near_b")};          // nearer towers passing in front
+            for (int i = 0; i < 7; i++) {
+                BufferedImage tw = towers[i % 2];
+                if (tw == null) continue;
+                int x = (int) (i * 470 - 90 + (i % 3) * 40 - cam * 0.4);
+                if (x > -tw.getWidth() && x < W) g.drawImage(tw, x, 296 - tw.getHeight() + (i % 2) * 30, null);
+            }
+        } else {
+            g.drawImage(sky, 0, 0, null);
+            g.drawImage(far, -(int) (cam * F_FAR), 0, null);
+            traffic(g, cam, t, 0.05, 0.14);
+            g.drawImage(mid, -(int) (cam * F_MID), 0, null);
+            for (double[] s : SIGNS) if (s[0] == F_MID) glyphSign(g, (int) (s[1] - cam * s[0]), (int) s[2], (int) s[3], (int) s[4], NEON[(int) s[5]], (int) s[6], t);
+            traffic(g, cam, t, 0.14, 0.4);
+            g.drawImage(near, -(int) (cam * F_NEAR), 0, null);
+            for (double[] s : SIGNS) if (s[0] == F_NEAR) glyphSign(g, (int) (s[1] - cam * s[0]), (int) s[2], (int) s[3], (int) s[4], NEON[(int) s[5]], (int) s[6], t);
         }
-        g.drawImage(rays, 0, 0, null);
+        if (city != null) {                                                              // the titles: neon mounted on the towers
+            int t1 = (int) (420 - cam * 0.4), t2 = (int) (930 - cam * 0.4);
+            boolean ashes = b > 84 && (b > 86 || hash((int) (b * 12), 5) % 3 != 0);
+            wallNeon(g, "ASHES", t2 + 38, 34, new Color(255, 140, 60), 4, ashes);
+            wallNeon(g, "OF THE BOARD", t2 + 60, 68, new Color(240, 200, 150), 1, ashes);
+            wallNeon(g, "A GAME BY", t2 + 70, 112, new Color(200, 190, 170), 1, hash((int) (t * 5), 11) % 17 != 0);
+            wallNeon(g, "MADDOX", t2 + 62, 124, new Color(240, 90, 110), 2, hash((int) (t * 6), 12) % 19 != 0);
+            wallNeon(g, "SAMBAR BOY", t2 + 34, 176, new Color(110, 230, 190), 2, hash((int) (t * 6), 13) % 21 != 0);
+            propaganda(g, t1 + 50, 40, t);
+        } else {
+            int mx = (int) (910 - cam * F_NEAR), sx2 = (int) (1068 - cam * F_NEAR);        // the credits
+            Px.rect(g, mx - 6, 110, 92, 34, new Color(14, 10, 12));
+            neonText(g, "A GAME BY", mx, 114, new Color(200, 190, 170), 1, hash((int) (t * 5), 11) % 17 != 0);
+            neonText(g, "MADDOX", mx, 126, new Color(240, 90, 110), 2, hash((int) (t * 6), 12) % 19 != 0);
+            Px.rect(g, sx2 - 6, 166, 136, 26, new Color(14, 10, 12));
+            neonText(g, "SAMBAR BOY", sx2, 172, new Color(110, 230, 190), 2, hash((int) (t * 6), 13) % 21 != 0);
+            boolean ashes = b > 84 && (b > 86 || hash((int) (b * 12), 5) % 3 != 0);           // the title flickers on
+            int ax = (int) (612 - cam * F_MID);
+            Px.rect(g, ax - 6, 52, Px.textWidth("ASHES", 4) + 12, 46, new Color(16, 12, 12));
+            neonText(g, "ASHES", ax, 58, new Color(255, 140, 60), 4, ashes);
+            neonText(g, "OF THE BOARD", ax + 30, 90, new Color(240, 200, 150), 1, ashes);
+            int px = (int) (760 - cam * F_NEAR);                                            // a screen telling everyone what to do
+            if (px > -90 && px < W) {
+                Px.rect(g, px - 3, 26, 86, 50, new Color(10, 10, 12));
+                String[] words = {"WORK.", "OBEY.", "PLAY.", "THE HOUSE", "ALWAYS WINS"};
+                int k = (int) (t / 1.6) % 4;
+                boolean glitch = hash((int) (t * 10), 21) % 9 == 0;
+                Color c = glitch ? new Color(90, 230, 220) : new Color(230, 70, 60);
+                if (k < 3) Px.centred(g, words[k], px + 40, 40, c, 2);
+                else { Px.centred(g, words[3], px + 40, 36, c, 1); Px.centred(g, words[4], px + 40, 50, c, 1); }
+                for (int y = 28; y < 74; y += 2) Px.rect(g, px - 1, y, 82, 1, new Color(0, 0, 0, 90));
+                if (glitch) Px.rect(g, px - 1, 30 + hash((int) (t * 10), 3) % 40, 82, 3, new Color(200, 255, 250, 120));
+            }
+        }
+        if (city == null) g.drawImage(rays, 0, 0, null);
         for (int i = 0; i < 40; i++) {                                                 // dust drifting in the shaft of light
             int x = Math.floorMod((int) (hash(i, 1) % W + t * 3 - cam * 0.3), W), y = (int) ((hash(i, 2) % 300 + t * (5 + i % 5)) % 300);
             if (Math.abs(x - 250) < 90 + y * 0.3) Px.dot(g, x, y, new Color(236, 226, 194, 150));
@@ -284,7 +341,8 @@ public final class Opening {
             int x0 = r.nextInt(2000);
             if (f < fMin || f >= fMax) continue;
             int x = Math.floorMod((int) (x0 + v * t - cam * f), W + 80) - 40;
-            Color body = Shade.mix(new Color(24, 22, 20), new Color(118, 112, 92), 0.7 - f * 1.5);
+            Color body = picture("city") != null ? Shade.mix(new Color(14, 8, 20), new Color(120, 60, 110), 0.5 - f * 1.2)
+                                                 : Shade.mix(new Color(24, 22, 20), new Color(118, 112, 92), 0.7 - f * 1.5);
             Px.rect(g, x, y, size * 6, size * 2, body);
             Px.rect(g, x + 1, y - 1, size * 4, 1, body);
             Px.dot(g, v > 0 ? x : x + size * 6 - 1, y + size, new Color(230, 40, 30));
@@ -605,7 +663,9 @@ public final class Opening {
             if (p < 0) p += 1;
             int frame = walking ? (int) (p * 12) % 12 : -1;
             int shake = b > 8.8 && b < 12.4 && near(b, SOBS, 0.3) && Math.sin(t * 36) > 0 ? 1 : 0;   // his shoulders shake
-            g.drawImage(walker(frame, stage), (int) walkerX(b) - cam - 21, FLOOR - 88 + shake, null);
+            BufferedImage w = walker(frame, stage);
+            if (smileArt()) g.drawImage(w, (int) walkerX(b) - cam - 26, FLOOR - 98 + shake, null);
+            else g.drawImage(w, (int) walkerX(b) - cam - 21, FLOOR - 88 + shake, null);
             if (b < 16) smoking(g, b, t, cam);
         }
         // front rail and glass, in front of everything on the walkway
@@ -626,7 +686,7 @@ public final class Opening {
 
     /** The cigarette that won't stay lit, small in the wide view: sparks, a flame the rain puts out, steam. */
     private static void smoking(Graphics2D g, double b, double t, int cam) {
-        int mx = (int) walkerX(b) - cam + 11, my = FLOOR - 75;
+        int mx = (int) walkerX(b) - cam + (smileArt() ? 8 : 11), my = FLOOR - (smileArt() ? 79 : 75);
         for (int i = 0; i < FLICKS.length; i++) {
             double f = FLICKS[i];
             if (b > f && b < f + 0.15) {
@@ -688,7 +748,67 @@ public final class Opening {
     // ─── The guard, walking ─────────────────────────────────────
     /** One frame of him walking (frame 0-11 of a two-step stride, or -1 standing); stage 0-3 is his mask going on. */
     static BufferedImage walker(int frame, int stage) {
-        return sprite("walk" + frame + "," + stage, () -> buildWalker(frame < 0 ? 0 : frame / 12.0, frame >= 0, stage, false));
+        return sprite("walk" + frame + "," + stage, () -> {
+            BufferedImage art = paperDoll(frame, stage);                               // the generated White Smile, if present
+            return art != null ? art : buildWalker(frame < 0 ? 0 : frame / 12.0, frame >= 0, stage, false);
+        });
+    }
+
+    /** True when the opening's guard is the generated White Smile (top hat, umbrella) rather than the code-drawn one. */
+    static boolean smileArt() {
+        return picture("smile_upper") != null;
+    }
+
+    /**
+     * The White Smile in side profile: his generated upper body (hat, coat to the hem, umbrella) as one piece
+     * that bobs as he walks, code-drawn legs swinging under the coat, and a code arm when he lifts a hand
+     * (to light a cigarette, put on his mask or wipe his face). Stage 3 is the masked picture; 5 is bowed.
+     */
+    private static BufferedImage paperDoll(int frame, int stage) {
+        BufferedImage upper = picture(stage == 3 ? "smile_upper_mask" : "smile_upper");
+        if (upper == null) return null;
+        BufferedImage img = new BufferedImage(56, 100, BufferedImage.TYPE_INT_ARGB);
+        boolean walking = frame >= 0;
+        double p = walking ? frame / 12.0 : 0;
+        double s = Math.sin(2 * Math.PI * p), c = Math.cos(2 * Math.PI * p);
+        double aL = walking ? 0.42 * s : 0.06, aR = walking ? -0.42 * s : -0.06;
+        double bendL = walking ? 0.7 * Math.max(0, c) : 0, bendR = walking ? 0.7 * Math.max(0, -c) : 0;
+        double hipX = 25, hipY = 66;
+        double[] l = limb(hipX, hipY, aL, bendL, 15, 15), r = limb(hipX, hipY, aR, bendR, 15, 15);
+        int lift = (int) Math.round(Math.max(l[3], r[3]) - 96);                       // keep the lower foot on the ground
+        Color[] trousers = Shade.ramp(new Color(40, 30, 40), 4), trousersFar = Shade.ramp(new Color(26, 20, 28), 4), boot = Shade.ramp(new Color(30, 22, 24), 3);
+        for (int k = 0; k < 2; k++) {
+            double[] g = k == 0 ? r : l;
+            Shade.stroke(img, path(hipX, hipY - lift, g[0], g[1] - lift, g[2], g[3] - lift), 6, k == 0 ? trousersFar : trousers);
+            Shade.part(img, new RoundRectangle2D.Double(g[2] - 3, g[3] - lift - 2, 10, 5, 3, 3), boot, 2);
+        }
+        int bob = walking ? (int) Math.round(Math.abs(s) * -1.5) : 0;
+        if (stage == 5) bob += 2;                                                       // his head drops
+        Graphics2D g = img.createGraphics();
+        g.drawImage(upper, 0, bob - lift, null);
+        g.dispose();
+        if (stage == 4 || stage == 1 || stage == 2) {                                   // a hand up to his face
+            Color[] sleeve = Shade.ramp(new Color(52, 36, 52), 4), glove = Shade.ramp(new Color(36, 28, 32), 3);
+            Shade.stroke(img, path(27, 34 + bob, 33, 30 + bob, 33, 21 + bob), 5, sleeve);
+            Shade.part(img, new Ellipse2D.Double(31, 18 + bob, 5, 5), glove, 2);
+            if (stage != 4) Shade.part(img, new Ellipse2D.Double(stage == 1 ? 32 : 30, (stage == 1 ? 24 : 14) + bob, 6, 9), Shade.ramp(new Color(232, 224, 212), 4), 2);
+        }
+        return img;
+    }
+
+    /** A picture for the opening from assets/intro (made with tools/pixelgen), or null to draw in code. */
+    private static final Map<String, java.util.Optional<BufferedImage>> PICTURES = new HashMap<>();
+
+    private static BufferedImage picture(String name) {
+        return PICTURES.computeIfAbsent(name, n -> {
+            try {
+                java.io.File f = new java.io.File("assets/intro/" + n + ".png");
+                if (f.exists()) return java.util.Optional.of(javax.imageio.ImageIO.read(f));
+            } catch (java.io.IOException e) {
+                System.err.println("Couldn't read " + n + ": " + e.getMessage());
+            }
+            return java.util.Optional.empty();
+        }).orElse(null);
     }
 
     private static BufferedImage shadowed(int frame, int who) {
@@ -822,7 +942,16 @@ public final class Opening {
         if (open > 0) {
             int w = (int) (42 * open);
             Px.rect(g, 318, 72, w, 124, new Color(196, 168, 120));
-            if (b < 103) {                                                              // his outline in the doorway
+            if (smileArt() && b > 100.5 && b < 103.6) {                                // he walks in from the doorway, mask on
+                double k = Math.min(1, (b - 100.5) / 2.1);
+                int x = (int) (339 - 40 * k);
+                BufferedImage walkIn = walker(k < 1 ? (int) ((b * 2.4) % 1 * 12) : -1, 3);
+                java.awt.Composite old = g.getComposite();
+                float a = (float) Math.max(0, Math.min(1, (103.6 - b) / 0.8));
+                g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, a));
+                g.drawImage(walkIn, x + walkIn.getWidth() / 2, 198 - walkIn.getHeight(), -walkIn.getWidth(), walkIn.getHeight(), null);   // facing left, into the room
+                g.setComposite(old);
+            } else if (!smileArt() && b < 103) {                                        // his outline in the doorway
                 int x = 318 + (int) Math.min(w - 14, (b - 100) * 6);
                 Px.rect(g, x + 2, 92, 10, 11, new Color(20, 16, 18));
                 Px.rect(g, x, 103, 14, 48, new Color(20, 16, 18));
@@ -836,7 +965,12 @@ public final class Opening {
         g.drawImage(dark(PixelArt.person(G[1], t + 1.3, null, 0), 0.7), -40, 28, null);
         g.drawImage(dark(PixelArt.person(G[2], t + 2.1, null, 0), 0.7), 50, 20, null);
         g.drawImage(dark(PixelArt.person(G[4], t + 0.6, null, 0), 0.7), 370, 28, null);
-        if (b > 104.6) g.drawImage(dark(PixelArt.person(G[0], t, null, 0), 0.6), 290, 22, null);   // he takes his place
+        if (b > 102.8) {                                                                 // he takes his place in the ring
+            java.awt.Composite old = g.getComposite();
+            g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, (float) Math.min(1, (b - 102.8) / 1.0)));
+            g.drawImage(dark(PixelArt.person(G[0], t, null, 0), 0.6), 290, 22, null);
+            g.setComposite(old);
+        }
         g.drawImage(PixelArt.person(PixelArt.OPPONENTS[0], t, null, 0), (W - PixelArt.SPRITE_W) / 2, 60, null);
         PixelPreview.lamp(g, 240, t);
         PixelPreview.table(g, 30, 196, 420, 18);
@@ -867,7 +1001,14 @@ public final class Opening {
             }
             return img;
         });
-        g.drawImage(back, 0, 232, null);
+        BufferedImage you = picture("back");
+        if (you != null) {                                                               // you, from behind (generated), close to the camera
+            int k = 2, rows = you.getHeight() * 2 / 3;                                   // head and shoulders only
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g.drawImage(you, (W - you.getWidth() * k) / 2, 214, (W + you.getWidth() * k) / 2, 214 + rows * k, 0, 0, you.getWidth(), rows, null);
+        } else {
+            g.drawImage(back, 0, 232, null);
+        }
     }
 
     /** You, seen from across the table: the paper plate, the guards behind you; the camera moves in. */
