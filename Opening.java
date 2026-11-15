@@ -68,7 +68,7 @@ public final class Opening {
     public static void draw(Graphics2D g, double t) {
         double b = t / SPB;
         if (b < 100) {
-            if (picture("street") != null && picture("walk") != null) street(g, b, t);
+            if (picture(STREET) != null && picture("walk") != null) street(g, b, t);
             else outside(g, b, t);
         }
         else if (b < 108.5) room(g, b, t);
@@ -101,11 +101,13 @@ public final class Opening {
     // His walk is four generated frames (walk.png masked, walk_bare.png before the mask), shown at 2x.
     private static final int STREET_FEET = 326;                       // screen y his feet stand at
     private static final int STAND_X = 212;                            // under the awning
-    private static final int STOP_X = 3360;                            // in front of the door, where he stops
+    private static final int STOP_X = 2830;                            // in front of the door, where he stops
+    private static final int DOOR_END = 2856;                          // the walkway stops at the door's threshold
     private static final double FIRST_STEP = 17, LAST_STEP = 95;       // the music's footsteps
     private static final double STEP = (STOP_X - STAND_X) / (LAST_STEP - FIRST_STEP + 1);
     private static final int FW = 26, FH = 60;                         // one walk frame, in cells
-    private static final int PROP_X = 540, FIRE_X = 1600, CREDITS_X = 2338, TITLE_X = 3107;   // things on the street (world x)
+    private static final String STREET = "skywalk";                    // the painted walk (assets/intro/skywalk.png)
+    private static final int CREDITS_X = 2338, TITLE_X = 2842;         // the neon on the towers (world x)
 
     /** Where his feet are (world x) at beat b. Half a beat before the first footstep he sets off. */
     private static double streetX(double b) {
@@ -120,7 +122,7 @@ public final class Opening {
     }
 
     private static int streetCam(double b) {
-        BufferedImage street = picture("street");
+        BufferedImage street = picture(STREET);
         return (int) Math.max(0, Math.min(street.getWidth() - W, streetX(b) - 200));
     }
 
@@ -138,7 +140,14 @@ public final class Opening {
             BufferedImage img = new BufferedImage(FW, FH, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = img.createGraphics();
             int f = stage == 0 || stage == 3 ? frame : 0;
-            g.drawImage(sheet.getSubimage(f * FW, 0, FW, FH), 0, 0, null);
+            BufferedImage src = sheet.getSubimage(f * FW, 0, FW, FH);
+            if ((stage == 0 || stage == 3) && frame % 2 == 0 && frame >= 0) {          // passing: his body rises a cell, feet stay down
+                int hip = 34;
+                g.drawImage(src.getSubimage(0, hip, FW, FH - hip), 0, hip, null);
+                g.drawImage(src.getSubimage(0, 1, FW, hip), 0, 0, null);
+            } else {
+                g.drawImage(src, 0, 0, null);
+            }
             g.dispose();
             if (stage == 1) Shade.part(img, new Ellipse2D.Double(18, 12, 4, 6), Shade.ramp(new Color(232, 224, 212), 3), 1);   // the mask in his hand
             BufferedImage out = new BufferedImage(FW, FH, BufferedImage.TYPE_INT_ARGB);   // a dark outline so he reads on any wall
@@ -159,7 +168,7 @@ public final class Opening {
     private static void street(Graphics2D g, double b, double t) {
         int cam = streetCam(b);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        g.drawImage(picture("street"), -cam, 0, null);
+        g.drawImage(picture(STREET), -cam, 0, null);
         streetLife(g, b, t, cam);
 
         double x = streetX(b) - cam;
@@ -185,41 +194,66 @@ public final class Opening {
         }
     }
 
-    /** What moves on the street: the supports, the propaganda screen, the fire, the neon credits and title. */
+    /**
+     * The private skywalk's own walkway, in front of the painting and drawn on its 2-pixel grid: a glass railing
+     * behind him, polished steel deck plates with a lit edge, the dark underside. Empty: nothing on it but him.
+     */
+    private static void deck(Graphics2D g, int cam, double t) {
+        int top = STREET_FEET - 2, end = DOOR_END - cam;
+        int right = Math.min(W, end);
+        if (right <= 0) return;
+        g.setColor(new Color(150, 110, 190, 34));                                       // the glass, tinted, catching the city's glow
+        g.fillRect(0, top - 52, right, 50);
+        for (int wx = Math.floorDiv(cam, 64) * 64; wx < cam + right; wx += 64) {
+            int x = wx - cam;
+            for (int k = 0; k < 20; k += 2) Px.rect(g, x + 14 + k, top - 10 - k * 2, 2, 2, new Color(240, 190, 250, 40));   // a streak of light on each pane
+            Px.rect(g, x, top - 54, 4, 54, new Color(34, 26, 40));                      // posts
+            Px.rect(g, x, top - 54, 2, 54, new Color(110, 80, 120));
+        }
+        Px.rect(g, 0, top - 56, right, 4, new Color(40, 30, 46));                       // the handrail
+        Px.rect(g, 0, top - 56, right, 2, new Color(170, 130, 180));
+        for (int x = 0; x < right; x += 2) {                                             // the deck plates
+            int wx = x + cam;
+            for (int y = top; y < top + 14; y += 2) {
+                double v = 0.24 + (y - top) * 0.004 + ((hash(wx / 6, y / 4) & 3) - 1.5) * 0.012;
+                if (wx % 64 < 2) v -= 0.08;                                              // seams
+                Color c = new Color((int) (150 * v), (int) (110 * v), (int) (170 * v));
+                double shine = Math.max(0, Math.sin(wx * 0.045 + 1.3) * Math.sin(wx * 0.011));   // neon reflected in the wet steel
+                if (shine > 0.6 && y < top + 8) c = Shade.mix(c, new Color(230, 110, 200), (shine - 0.6) * 0.9);
+                Px.rect(g, x, y, 2, 2, c);
+            }
+            if (wx % 64 == 6 || wx % 64 == 58) Px.rect(g, x, top + 4, 2, 2, new Color(170, 140, 180));   // rivets
+        }
+        Px.rect(g, 0, top, right, 2, new Color(190, 150, 200));                         // its polished edge
+        Px.rect(g, 0, top + 14, right, 8, new Color(18, 12, 22));                       // the fascia with a line of small lights
+        for (int wx = Math.floorDiv(cam, 32) * 32 + 16; wx < cam + right; wx += 32) {
+            boolean on = hash(wx / 32, (int) (t * 2)) % 9 != 0;
+            Px.rect(g, wx - cam, top + 17, 2, 2, on ? new Color(255, 110, 190) : new Color(90, 40, 70));
+        }
+        for (int y = top + 22; y < H; y += 2) {                                          // the underside, falling into shadow
+            Px.rect(g, 0, y, right, 2, new Color(14, 9, 18, 200));
+        }
+        for (int wx = Math.floorDiv(cam, 64) * 64; wx < cam + right; wx += 64) {        // its truss
+            int x = wx - cam;
+            for (int k = 0; k < H - top - 22; k += 2) {
+                Px.rect(g, x + k, top + 22 + k, 2, 2, new Color(40, 28, 46));
+                Px.rect(g, x + 64 - k, top + 22 + k, 2, 2, new Color(40, 28, 46));
+            }
+        }
+    }
+
+    /** What is drawn over the skywalk: its walkway, the neon credits and the title. */
     private static void streetLife(Graphics2D g, double b, double t, int cam) {
-        for (int sx = 480; sx < picture("street").getWidth(); sx += 320) {             // steel supports where the painted pieces meet
-            int x = sx - cam - 8;
-            if (x < -20 || x > W) continue;
-            Color steel = new Color(30, 22, 32), lit = new Color(96, 70, 100), dark = new Color(12, 8, 14);
-            Px.rect(g, x, 0, 16, STREET_FEET + 4, steel);
-            Px.rect(g, x + 1, 0, 2, STREET_FEET + 4, lit);
-            Px.rect(g, x + 13, 0, 3, STREET_FEET + 4, dark);
-            for (int y = 10; y < STREET_FEET; y += 22) {
-                Px.dot(g, x + 5, y, lit);
-                Px.dot(g, x + 10, y, lit);
-                Px.rect(g, x - 2, y + 9, 20, 2, dark);
-            }
-            Px.rect(g, x - 4, STREET_FEET - 6, 24, 10, new Color(40, 30, 42));        // its foot, bolted down
-            Px.rect(g, x - 4, STREET_FEET - 6, 24, 1, lit);
-        }
-        propaganda(g, PROP_X - cam, 74, t);
-        int fx = FIRE_X - cam;
-        if (fx > -120 && fx < W + 120) {                                               // the fire breathes
-            double f = 0.5 + 0.3 * Math.sin(t * 9) * Math.sin(t * 3.7) + 0.2 * Math.sin(t * 23);
-            java.awt.Paint old = g.getPaint();
-            g.setPaint(new RadialGradientPaint(new Point2D.Double(fx, 270), 90, new float[]{0f, 1f},
-                    new Color[]{new Color(255, 170, 70, (int) (40 + 40 * f)), new Color(255, 140, 50, 0)}));
-            g.fillRect(fx - 90, 180, 180, 180);
-            g.setPaint(old);
-            for (int i = 0; i < 6; i++) {                                              // sparks rising
-                double age = (t * 0.7 + i / 6.0) % 1;
-                Px.dot(g, fx - 10 + (int) (Math.sin(t * 3 + i * 2) * 10) + i * 4, 290 - (int) (age * 90), new Color(255, 200, 110, (int) (220 * (1 - age))));
-            }
-        }
+        deck(g, cam, t);
         int cx = CREDITS_X - cam;                                                      // the credits, mounted on the tower
         wallNeon(g, "A GAME BY", cx + 32, 70, new Color(200, 190, 170), 1, hash((int) (t * 5), 11) % 17 != 0);
         wallNeon(g, "MADDOX", cx + 24, 88, new Color(240, 90, 110), 2, hash((int) (t * 6), 12) % 19 != 0);
         wallNeon(g, "SAMBAR BOY", cx, 150, new Color(110, 230, 190), 2, hash((int) (t * 6), 13) % 21 != 0);
+        if (b > 98.3) {                                                                 // the red door swings open onto the dark
+            int w = (int) (74 * smooth(98.3, 98.9, b));
+            Px.rect(g, 2866 - cam, 132, w, 186, new Color(10, 4, 8));
+            if (w > 4) Px.rect(g, 2866 - cam + w, 132, 2, 186, new Color(200, 60, 70));
+        }
         int ax = TITLE_X - cam;                                                        // the title flickers on over the door
         boolean on = b > 85 && (b > 87 || hash((int) (b * 12), 5) % 3 != 0);
         wallNeon(g, "ASHES", ax, 40, new Color(255, 140, 60), 4, on);

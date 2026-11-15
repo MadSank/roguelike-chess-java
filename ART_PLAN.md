@@ -93,6 +93,15 @@ neon, flying traffic) and asked for:
 
 ## Status
 (newest first)
+- 2026-11-15 (opening on a private skywalk): after trying other ideas (boots close-up, strobe, top-down, CCTV,
+  through the hood, typography; prototypes in tools/pixelgen/proto_*.py), back to the side-view walk, made clean:
+  an empty private skywalk. The world behind is one painted strip, `assets/intro/skywalk.png` (3040 x 360, from
+  `tools/pixelgen/skywalk.py`, outpainted from the empty tower shot to a big red door). The walkway he walks on is
+  drawn in code on the painting's 2-pixel grid (`Opening.deck`: glass railing, steel plates, lit edge, truss), so
+  his feet are always on it and nothing sits on painted ground. Passing frames raise his upper body a cell. He
+  stands by the tower smoking, walks to the door (STOP_X 2830), it opens, he goes in. Credits on the tower at
+  2338, ASHES over the door. The street version (street.png) is gone. generate.py now raises if ComfyUI fails
+  (it once hung forever after a CUDA error).
 - 2026-11-13 (opening walk as one continuous street): the user wanted one unbroken scene, not cuts. The walk is now
   one long generated picture, `assets/intro/street.png` (3680 x 360), painted by `tools/pixelgen/street.py`: it
   starts from the rain picture (shots.py shot 1, candidate 3) and outpaints to the right ten times, each piece

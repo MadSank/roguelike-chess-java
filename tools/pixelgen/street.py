@@ -58,11 +58,7 @@ def piece(prompt, canvas, mask, seed):
     wf["3"]["inputs"]["denoise"] = 1.0
     del wf["5"]
     pid = generate.post("/prompt", {"prompt": wf})["prompt_id"]
-    while True:
-        hist = json.loads(generate.get("/history/" + pid))
-        if pid in hist and hist[pid].get("outputs"):
-            break
-        time.sleep(1.5)
+    hist = generate.wait(pid)
     im = hist[pid]["outputs"]["9"]["images"][0]
     q = urllib.parse.urlencode({"filename": im["filename"], "subfolder": im["subfolder"], "type": im["type"]})
     return Image.open(io.BytesIO(generate.get("/view?" + q))).convert("RGB")

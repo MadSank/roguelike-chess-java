@@ -59,13 +59,30 @@ def get(path):
         return r.read()
 
 
-def generate(prompt, count, seed, width=1024, height=1024, style=None):
-    pid = post("/prompt", {"prompt": workflow(prompt, seed, count, width, height, style)})["prompt_id"]
+def wait(pid, limit=900):
+    """Waits for a job; raises if ComfyUI reports an error, drops the job, or it takes too long (it once hung on a
+    graphics-card error and the old loop waited forever)."""
+    began = time.time()
     while True:
         hist = json.loads(get("/history/" + pid))
-        if pid in hist and hist[pid].get("outputs"):
-            break
+        if pid in hist:
+            status = hist[pid].get("status", {})
+            if status.get("status_str") == "error":
+                raise RuntimeError("ComfyUI failed: " + json.dumps(status.get("messages", []))[-600:])
+            if hist[pid].get("outputs"):
+                return hist
+        elif time.time() - began > 20:
+            queue = json.loads(get("/queue"))
+            if not any(pid in json.dumps(q) for q in (queue.get("queue_running"), queue.get("queue_pending"))):
+                raise RuntimeError("ComfyUI dropped the job (check its log)")
+        if time.time() - began > limit:
+            raise RuntimeError("ComfyUI took longer than %d s" % limit)
         time.sleep(1.5)
+
+
+def generate(prompt, count, seed, width=1024, height=1024, style=None):
+    pid = post("/prompt", {"prompt": workflow(prompt, seed, count, width, height, style)})["prompt_id"]
+    hist = wait(pid)
     images = []
     for im in hist[pid]["outputs"]["9"]["images"]:
         q = urllib.parse.urlencode({"filename": im["filename"], "subfolder": im["subfolder"], "type": im["type"]})
@@ -147,11 +164,7 @@ def restyle(prompt, image_path, count, seed, denoise=0.6, style=None):
     wf["3"]["inputs"]["denoise"] = denoise
     del wf["5"]
     pid = post("/prompt", {"prompt": wf})["prompt_id"]
-    while True:
-        hist = json.loads(get("/history/" + pid))
-        if pid in hist and hist[pid].get("outputs"):
-            break
-        time.sleep(1.5)
+    hist = wait(pid)
     out = []
     for im in hist[pid]["outputs"]["9"]["images"]:
         q = urllib.parse.urlencode({"filename": im["filename"], "subfolder": im["subfolder"], "type": im["type"]})
