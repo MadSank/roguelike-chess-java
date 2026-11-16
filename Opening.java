@@ -169,6 +169,7 @@ public final class Opening {
         int cam = streetCam(b);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         g.drawImage(picture(STREET), -cam, 0, null);
+        skyTraffic(g, cam, t);                                                          // flying traffic out in the haze
         streetLife(g, b, t, cam);
 
         double x = streetX(b) - cam;
@@ -191,6 +192,33 @@ public final class Opening {
             int ry = (int) ((hash(i, 32) % H + t * (180 + i % 5 * 30)) % H);
             int len = b < 16 ? 10 : 6;
             for (int k = 0; k < len; k++) Px.dot(g, rx - k / 3, ry + k, new Color(200, 180, 200, b < 16 ? 90 : 55));
+        }
+        int splashes = b < 16 ? 26 : 12;                                               // the rain landing on the walkway
+        for (int i = 0; i < splashes; i++) {
+            int frame8 = (int) (t * 8) + i * 3;
+            int sx = Math.floorMod(hash(i, frame8 / 3) % (W + 40) - cam % 2, W), sy = STREET_FEET - 2 + hash(frame8 / 3, i) % 6;
+            if (sx > DOOR_END - cam) continue;
+            int age = frame8 % 3;
+            Color c = new Color(220, 190, 230, 150 - age * 45);
+            Px.rect(g, sx - age * 2, sy - 2 - age, 2, 2, c);
+            Px.rect(g, sx + age * 2, sy - 2 - age, 2, 2, c);
+        }
+    }
+
+    /** A few cars far out in the haze: faint bodies, mostly their lights, in lanes at different depths. */
+    private static void skyTraffic(Graphics2D g, int cam, double t) {
+        for (int i = 0; i < 9; i++) {
+            double depth = 0.15 + (i % 3) * 0.08;                                        // farther lanes move less with the camera
+            int y = 70 + (i * 37) % 150;
+            double v = (i % 2 == 0 ? 1 : -1) * (14 + (i * 11) % 22);
+            int x = Math.floorMod((int) (i * 211 + v * t - cam * depth), W + 120) - 60;
+            int len = 6 + (i % 3) * 2;
+            g.setColor(new Color(30, 14, 36, 110));
+            g.fillRect(x, y, len, 2);
+            Px.dot(g, v > 0 ? x : x + len - 1, y, new Color(255, 70, 60, 220));          // tail light
+            Px.dot(g, v > 0 ? x + len - 1 : x, y, new Color(255, 250, 230, 230));        // head light
+            g.setColor(new Color(255, 240, 220, 40));
+            g.fillRect(v > 0 ? x + len : x - 6, y, 6, 1);                                // its beam in the haze
         }
     }
 
@@ -1151,7 +1179,14 @@ public final class Opening {
         Px.cellar(g, 240, 90, 300, flick);
         // the door at the back, where he comes in
         double open = b < 103 ? 1 : 1 - smooth(103, 104, b);
-        Px.rect(g, 316, 70, 46, 128, new Color(14, 10, 12));
+        Px.rect(g, 314, 68, 50, 130, new Color(24, 16, 14));                           // a heavy wooden door in an iron frame
+        Px.rect(g, 316, 70, 46, 128, new Color(54, 34, 26));
+        for (int k = 0; k < 2; k++) {
+            Px.rect(g, 320, 76 + k * 60, 38, 52, new Color(44, 28, 22));                // its panels
+            Px.rect(g, 320, 76 + k * 60, 38, 1, new Color(84, 56, 40));
+        }
+        for (int y = 82; y < 196; y += 28) Px.rect(g, 316, y, 46, 2, new Color(30, 22, 20));   // iron bands
+        Px.rect(g, 352, 132, 4, 6, new Color(150, 120, 80));                            // the handle
         if (open > 0) {
             int w = (int) (42 * open);
             Px.rect(g, 318, 72, w, 124, new Color(196, 168, 120));
